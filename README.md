@@ -19,14 +19,16 @@ The project routes user requests to specialist agents for:
 ### 2) Calorie agent
 - File: `health_food_agent/calorie_agent/agent.py`
 - Tool used: `get_calories`
-- Data source: Open Food Facts API
-- Behavior: fetches calories per 100g for a food item
+- Data sources: USDA FoodData Central (primary) and Open Food Facts (fallback)
+- Behavior: fetches calories per 100g with local estimate fallback when providers are unavailable
 
 ### 3) Recipe agent
 - File: `health_food_agent/recipe_agent/agent.py`
-- Tool used: `get_recipe`
-- Data source: TheMealDB API
-- Behavior: returns recipe ideas based on ingredient (and optional cuisine fallback)
+- Tools used: `get_recipe`, `manage_recipe_steps`
+- Data sources: Spoonacular (primary) and TheMealDB (fallback)
+- Behavior:
+  - returns recipe ideas based on ingredient (and optional cuisine fallback)
+  - supports step-by-step cooking flow (`next`, `repeat`, `status`, `reset`)
 
 ### 4) Step agent
 - File: `health_food_agent/step_agent/agent.py`
@@ -44,9 +46,15 @@ The project routes user requests to specialist agents for:
   - `get_recipe(ingredient: str, cuisine: str = "")`
   - `manage_recipe_steps(action: str = "next")`
   - `manage_steps(action: str, value: int = 0)`
+  - `get_provider_status()`
 - Provider fallback:
   - Calories: USDA FoodData Central -> Open Food Facts -> local estimates
   - Recipes: Spoonacular -> TheMealDB
+- Reliability features:
+  - incremental retries with jitter
+  - in-memory response cache (TTL)
+  - optional proxy bypass (`HEALTH_USE_SYSTEM_PROXY=false`)
+  - graceful shutdown on `Ctrl+C`
 
 ## Prerequisites
 
@@ -98,6 +106,12 @@ to another available Gemini model in your account, then restart `adk web`.
 You can also set `HEALTH_AGENT_MODELS` as an ordered fallback list. On startup, the app
 checks models in order and picks the first available one.
 
+Model fallback behavior:
+- model selection is centralized in `health_food_agent/model_config.py`
+- `HEALTH_AGENT_MODELS` is evaluated left-to-right (priority order)
+- if one model fails with temporary capacity/quota-type errors, the next candidate is tried
+- if all configured models fail, startup raises a clear error
+
 If you see `429 RESOURCE_EXHAUSTED` / `quota exceeded`, this is a billing or quota limit.
 Model fallback only helps if at least one configured model still has quota.
 
@@ -115,6 +129,12 @@ Provider configuration:
 - `HEALTH_CALORIE_PROVIDER=auto|usda|openfoodfacts`
 - `HEALTH_RECIPE_PROVIDER=auto|spoonacular|themealdb`
 - `auto` tries the more reliable provider first, then falls back
+
+MCP reliability configuration:
+- `HEALTH_HTTP_RETRIES` (default `3`)
+- `HEALTH_HTTP_BACKOFF_SECONDS` (default `1`)
+- `HEALTH_HTTP_BACKOFF_JITTER_SECONDS` (default `0.35`)
+- `HEALTH_CACHE_TTL_SECONDS` (default `600`)
 
 ## Run
 
@@ -159,6 +179,7 @@ Recipe-focused prompts:
 - "Repeat step"
 - "Recipe status"
 - "Reset recipe steps"
+- "Call get_provider_status and return the full output."
 
 ## Notes
 
