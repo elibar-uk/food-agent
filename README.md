@@ -150,6 +150,16 @@ adk run health_food_agent
 - "How many steps have I done today?"
 - "I walked 8000 steps and have eggs, what should I eat?"
 
+Recipe-focused prompts:
+- "Give me omelet recipe ideas."
+- "What can I cook with paneer and tomato?"
+- "Provencal Omelette Cake"
+- "What is Provencal Omelette Cake?"
+- "Next step"
+- "Repeat step"
+- "Recipe status"
+- "Reset recipe steps"
+
 ## Notes
 
 - The model is configured through `HEALTH_AGENT_MODEL` in `.env`.
